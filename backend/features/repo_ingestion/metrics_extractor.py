@@ -165,6 +165,29 @@ def scan_repo_head(repo_path: Path, max_files: int = 200) -> dict[str, dict]:
     return file_metrics
 
 
+def count_repo_files_and_loc(repo_path: Path) -> tuple[int, int]:
+    """Fast count of supported files and their total LOC in the current checkout."""
+    file_count = 0
+    total_loc = 0
+
+    for root, dirs, files in os.walk(repo_path):
+        dirs[:] = [
+            d for d in dirs
+            if d not in {".git", "node_modules", "__pycache__", "dist", "build", "vendor"}
+        ]
+        for fname in files:
+            rel_path = os.path.relpath(os.path.join(root, fname), repo_path)
+            if _is_supported(rel_path):
+                full_path = Path(root) / fname
+                try:
+                    loc = sum(1 for line in open(full_path, "rb") if line.strip())
+                    total_loc += loc
+                    file_count += 1
+                except Exception:
+                    pass
+
+    return file_count, total_loc
+
 def compute_health_score(
     insertions: int,
     deletions: int,
